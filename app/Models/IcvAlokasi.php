@@ -9,7 +9,7 @@ class IcvAlokasi extends Model
 {
     protected $table = "tbl_icv_alokasi";
 
-    protected $fillable = ["id","id_icv", "icv_disetujui", "status", "date_updated"];
+    protected $fillable = ['id', 'id_icv', 'icv_disetujui', 'alasan', 'status', 'date_updated'];
 
     protected $casts = [
         "icv_disetujui" => "integer",

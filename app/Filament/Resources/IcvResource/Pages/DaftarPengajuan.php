@@ -109,14 +109,19 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                         $diminta = number_format($record->jumlah_icv ?? 0);
                         $lines = ['<div><span class="text-gray-500 dark:text-gray-400">Diminta:</span> <span class="font-medium">'.$diminta.'</span></div>'];
 
-                        if ($record->icvCekDokumen && $record->icvCekDokumen->stok_vaksin !== null) {
-                            $stok = number_format($record->icvCekDokumen->stok_vaksin);
-                            $lines[] = '<div class="text-xs"><span class="text-gray-500 dark:text-gray-400">Stok:</span> '.$stok.'</div>';
+                        $stokIcvValue = $record->icvCekDokumen?->stok_icv ?? $record->icvCekDokumen?->stok_vaksin;
+                        if ($record->icvCekDokumen && $stokIcvValue !== null) {
+                            $stok = number_format($stokIcvValue);
+                            $lines[] = '<div class="text-xs"><span class="text-gray-500 dark:text-gray-400">Stok e-ICV:</span> '.$stok.'</div>';
                         }
 
                         if ($record->icvAlokasi && $record->icvAlokasi->icv_disetujui > 0) {
                             $disetujui = number_format($record->icvAlokasi->icv_disetujui);
                             $lines[] = '<div class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Disetujui: '.$disetujui.'</div>';
+
+                            if (! empty($record->icvAlokasi->alasan)) {
+                                $lines[] = '<div class="text-xs text-gray-500 dark:text-gray-400 italic">Alasan: '.e($record->icvAlokasi->alasan).'</div>';
+                            }
                         }
 
                         return implode('', $lines);
@@ -330,10 +335,15 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                                         return '⏳ Belum Dialokasikan';
                                     }),
 
-                                TextEntry::make('stok_icv_tersedia')
+                                TextEntry::make('stok_vaksin_tersedia')
                                     ->label('Stok Vaksin yang Tersedia')
                                     ->getStateUsing(fn ($record) => number_format($record->icvCekDokumen?->stok_vaksin ?? 0) . ' unit')
                                     ->visible(fn ($record) => $record->icvCekDokumen && $record->icvCekDokumen->stok_vaksin !== null),
+
+                                TextEntry::make('stok_icv_tersedia')
+                                    ->label('Jumlah e-ICV yang Tersedia')
+                                    ->getStateUsing(fn ($record) => number_format($record->icvCekDokumen?->stok_icv ?? 0) . ' unit')
+                                    ->visible(fn ($record) => $record->icvCekDokumen && $record->icvCekDokumen->stok_icv !== null),
 
                                 TextEntry::make('jumlah_icv_diminta_detail')
                                     ->label('Jumlah Diminta')
@@ -343,6 +353,11 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                                     ->label('Yang Disetujui')
                                     ->getStateUsing(fn ($record) => number_format($record->icvAlokasi?->icv_disetujui ?? 0) . ' unit')
                                     ->visible(fn ($record) => $record->icvAlokasi && $record->icvAlokasi->icv_disetujui > 0),
+
+                                TextEntry::make('alokasi_alasan_detail')
+                                    ->label('Alasan')
+                                    ->getStateUsing(fn ($record) => $record->icvAlokasi?->alasan)
+                                    ->visible(fn ($record) => ! empty($record->icvAlokasi?->alasan)),
 
                                 TextEntry::make('step4')
                                     ->label('4. Kode Billing')

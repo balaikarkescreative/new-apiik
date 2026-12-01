@@ -434,13 +434,19 @@ class VerifikasiIcv extends Page implements HasTable
                             'hasil_verif' => $record->icvCekDokumen?->hasil_verif,
                             'catatan_verif' => $record->icvCekDokumen?->catatan,
                             'stok_vaksin' => $record->icvCekDokumen?->stok_vaksin,
-                            'stok_icv' => $record->icvCekDokumen?->stok_icv,
+                            'stok_icv' => ($record->icvCekDokumen?->hasil_verif === '1' && $record->icvCekDokumen?->stok_icv !== null)
+                                ? $record->icvCekDokumen->stok_icv
+                                : ($sisa_icv ?? 0),
                             'tanggal_perbaikan' => $record->tanggal_perbaikan ?? null,
 
                             // Step 2: Alokasi
                             'alokasi_stok_vaksin' => $record->icvCekDokumen?->stok_vaksin ?? 0,
+                            'alokasi_stok_icv' => ($record->icvCekDokumen?->hasil_verif === '1' && $record->icvCekDokumen?->stok_icv !== null)
+                                ? $record->icvCekDokumen->stok_icv
+                                : ($sisa_icv ?? 0),
                             'alokasi_jumlah_diminta' => $record->jumlah_icv,
                             'icv_disetujui' => $record->icvAlokasi?->icv_disetujui,
+                            'alokasi_alasan' => $record->icvAlokasi?->alasan,
 
                             // Step 3: Billing
                             'kode_billing' => $record->icvBilling?->kode_billing,
@@ -745,6 +751,9 @@ class VerifikasiIcv extends Page implements HasTable
                                     if ($get('hasil_verif') === '1') {
                                         $set('catatan_verif', null); // <-- Tambahkan baris ini
                                         $set('blokir_akun', false); // Matikan toggle blokir jika lengkap
+                                        if ($get('stok_icv') === null || (int) $get('stok_icv') === 0) {
+                                            $set('stok_icv', $get('sisa_icv') ?? 0);
+                                        }
                                     }
                                 }),
 
@@ -937,13 +946,20 @@ class VerifikasiIcv extends Page implements HasTable
                             return $record->icvAlokasi?->icv_disetujui ? 'success' : 'gray';
                         })
                         ->schema([
-                            Grid::make(3)->schema([
+                            Grid::make(2)->schema([
                                 TextInput::make('alokasi_stok_vaksin')
                                     ->label('Stok Vaksin yang Tersedia')
                                     ->numeric()
                                     ->minValue(0)
                                     ->required()
-                                    ->helperText('Stok e-ICV yang tersedia di faskes'),
+                                    ->helperText('Stok vaksin yang tersedia di faskes'),
+
+                                TextInput::make('alokasi_stok_icv')
+                                    ->label('Jumlah e-ICV yang Tersedia')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->required()
+                                    ->helperText('Jumlah e-ICV yang tersedia di faskes'),
 
                                 TextInput::make('alokasi_jumlah_diminta')
                                     ->label('Jumlah Diminta')
@@ -957,8 +973,12 @@ class VerifikasiIcv extends Page implements HasTable
                                     ->numeric()
                                     ->minValue(0)
                                     ->helperText('Masukkan jumlah e-ICV yang akan dialokasikan'),
-
                             ]),
+
+                            Textarea::make('alokasi_alasan')
+                                ->label('Alasan e-ICV yang Disetujui')
+                                ->rows(2)
+                                ->placeholder('Masukkan alasan atau catatan alokasi e-ICV'),
 
                             TextInput::make('date_alokasi')
                                 ->label('Tanggal Alokasi')
@@ -973,8 +993,10 @@ class VerifikasiIcv extends Page implements HasTable
                                     ->color('success')
                                     ->action(function (Get $get, Set $set, $record) {
                                         $stokTersedia = (int) ($get('alokasi_stok_vaksin') ?? 0);
+                                        $stokIcvTersedia = (int) ($get('alokasi_stok_icv') ?? 0);
                                         $jumlahDiminta = (int) ($get('alokasi_jumlah_diminta') ?? 0);
                                         $icvDisetujui = $get('icv_disetujui');
+                                        $alasanAlokasi = $get('alokasi_alasan');
 
                                         if ($jumlahDiminta <= 0) {
                                             Notification::make()
@@ -996,7 +1018,7 @@ class VerifikasiIcv extends Page implements HasTable
                                             return;
                                         }
 
-                                        // Update jumlah diminta pada pengajuan dan stok e-ICV yang tersedia pada hasil verifikasi
+                                        // Update jumlah diminta pada pengajuan serta stok vaksin & e-ICV yang tersedia pada hasil verifikasi
                                         $record->update([
                                             'jumlah_icv' => $jumlahDiminta,
                                         ]);
@@ -1004,6 +1026,7 @@ class VerifikasiIcv extends Page implements HasTable
                                         if ($record->icvCekDokumen) {
                                             $record->icvCekDokumen->update([
                                                 'stok_vaksin' => $stokTersedia,
+                                                'stok_icv' => $stokIcvTersedia,
                                             ]);
                                         }
 
@@ -1012,6 +1035,7 @@ class VerifikasiIcv extends Page implements HasTable
                                             'id_icv' => $record->id,
                                         ], [
                                             'icv_disetujui' => $icvDisetujui,
+                                            'alasan' => $alasanAlokasi,
                                             'status' => 1,
                                             'date_updated' => now(),
                                         ]);
