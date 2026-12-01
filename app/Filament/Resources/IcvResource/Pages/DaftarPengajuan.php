@@ -113,7 +113,7 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                         $stokIcvValue = $record->icvCekDokumen?->stok_icv ?? $record->icvCekDokumen?->stok_vaksin;
                         if ($record->icvCekDokumen && $stokIcvValue !== null) {
                             $stok = number_format($stokIcvValue);
-                            $lines[] = '<div class="text-xs"><span class="text-gray-500 dark:text-gray-400">Stok e-ICV:</span> '.$stok.'</div>';
+                            $lines[] = '<div class="text-xs"><span class="text-gray-500 dark:text-gray-400">Stok vaksin:</span> '.$stok.'</div>';
                         }
 
                         if ($record->icvAlokasi && $record->icvAlokasi->icv_disetujui > 0) {
