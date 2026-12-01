@@ -11,6 +11,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\Section as InfoSection;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Concerns\InteractsWithInfolists;
 use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Notifications\Notification;
@@ -291,172 +292,13 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                     ->infolist([
                         InfoSection::make('Timeline Progress e-ICV')
                             ->schema([
-                                TextEntry::make('step1')
-                                    ->label('1. Pengajuan Dokumen e-ICV')
-                                    ->getStateUsing(fn($record) => '✅ ' . $record->tanggal_pengajuan->translatedFormat('d F Y')),
-
-                                TextEntry::make('step2')
-                                    ->label('2. Verifikasi Dokumen')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvCekDokumen && $record->icvCekDokumen->hasil_verif) {
-                                            $status = match ($record->icvCekDokumen->hasil_verif) {
-                                                '1' => '✅ Berkas Lengkap',
-                                                '2' => '❌ Berkas Tidak Lengkap',
-                                                '3' => '❌ Ditolak',
-                                                default => '⏳ Menunggu Verifikasi'
-                                            };
-                                            $dateText = $record->icvCekDokumen->date_updated ?
-                                                ' - ' . $record->icvCekDokumen->date_updated->translatedFormat('d F Y') : '';
-
-                                            return $status . $dateText;
-                                        }
-
-                                        return '⏳ Menunggu Verifikasi';
-                                    }),
-
-                                TextEntry::make('catatan_verifikasi')
-                                    ->label('Catatan Verifikasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvCekDokumen && $record->icvCekDokumen->catatan) {
-                                            return $record->icvCekDokumen->catatan;
-                                        }
-
-                                        return 'Tidak ada catatan';
-                                    })
-                                    ->visible(fn($record) => $record->icvCekDokumen && $record->icvCekDokumen->hasil_verif && $record->icvCekDokumen->catatan),
-
-                                TextEntry::make('step3')
-                                    ->label('3. Alokasi e-ICV')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvAlokasi && $record->icvAlokasi->icv_disetujui > 0) {
-                                            return '✅ Dialokasikan: ' . number_format($record->icvAlokasi->icv_disetujui) . ' unit';
-                                        }
-
-                                        return '⏳ Belum Dialokasikan';
-                                    }),
-
-                                TextEntry::make('stok_vaksin_tersedia')
-                                    ->label('Stok Vaksin yang Tersedia')
-                                    ->getStateUsing(fn ($record) => number_format($record->icvCekDokumen?->stok_vaksin ?? 0) . ' unit')
-                                    ->visible(fn ($record) => $record->icvCekDokumen && $record->icvCekDokumen->stok_vaksin !== null),
-
-                                TextEntry::make('stok_icv_tersedia')
-                                    ->label('Jumlah e-ICV yang Tersedia')
-                                    ->getStateUsing(fn ($record) => number_format($record->icvCekDokumen?->stok_icv ?? 0) . ' unit')
-                                    ->visible(fn ($record) => $record->icvCekDokumen && $record->icvCekDokumen->stok_icv !== null),
-
-                                TextEntry::make('jumlah_icv_diminta_detail')
-                                    ->label('Jumlah Diminta')
-                                    ->getStateUsing(fn ($record) => number_format($record->jumlah_icv ?? 0) . ' unit'),
-
-                                TextEntry::make('jumlah_icv_disetujui_detail')
-                                    ->label('Yang Disetujui')
-                                    ->getStateUsing(fn ($record) => number_format($record->icvAlokasi?->icv_disetujui ?? 0) . ' unit')
-                                    ->visible(fn ($record) => $record->icvAlokasi && $record->icvAlokasi->icv_disetujui > 0),
-
-                                TextEntry::make('alokasi_alasan_detail')
-                                    ->label('Alasan')
-                                    ->getStateUsing(fn ($record) => $record->icvAlokasi?->alasan)
-                                    ->visible(fn ($record) => ! empty($record->icvAlokasi?->alasan)),
-
-                                TextEntry::make('step4')
-                                    ->label('4. Kode Billing')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvBilling && $record->icvBilling->kode_billing) {
-                                            return '✅ Diterbitkan: ' . $record->icvBilling->kode_billing;
-                                        }
-
-                                        return '⏳ Belum Diterbitkan';
-                                    }),
-
-                                TextEntry::make('nominal_pembayaran')
-                                    ->label('Nominal Pembayaran')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvBilling && $record->icvBilling->nominal) {
-                                            return 'Rp ' . number_format($record->icvBilling->nominal, 0, ',', '.');
-                                        }
-
-                                        return '-';
-                                    })
-                                    ->visible(fn($record) => $record->icvBilling && $record->icvBilling->kode_billing),
-
-                                TextEntry::make('step5')
-                                    ->label('5. Upload Bukti Bayar')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvBuktiBayar && $record->icvBuktiBayar->file_bukti_bayar) {
-                                            return '✅ Bukti Bayar Diupload';
-                                        }
-
-                                        return '⏳ Belum Upload Bukti Bayar';
-                                    }),
-
-                                TextEntry::make('file_bukti_bayar_download')
-                                    ->label('File Bukti Bayar')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvBuktiBayar && $record->icvBuktiBayar->file_bukti_bayar) {
-                                            $filename = basename($record->icvBuktiBayar->file_bukti_bayar);
-                                            $extension = strtolower(pathinfo($record->icvBuktiBayar->file_bukti_bayar, PATHINFO_EXTENSION));
-                                            $fileType = match ($extension) {
-                                                'pdf' => 'PDF Document',
-                                                'jpg', 'jpeg' => 'JPEG Image',
-                                                'png' => 'PNG Image',
-                                                'gif' => 'GIF Image',
-                                                default => 'Unknown File Type'
-                                            };
-
-                                            return "{$filename} ({$fileType})";
-                                        }
-
-                                        return 'Tidak ada file';
-                                    })
-                                    ->badge()
-                                    ->url(fn($record) => $record->icvBuktiBayar?->file_bukti_bayar ?
-                                        asset('storage/' . $record->icvBuktiBayar->file_bukti_bayar) : null)
-                                    ->openUrlInNewTab()
-                                    ->visible(fn($record) => $record->icvBuktiBayar && $record->icvBuktiBayar->file_bukti_bayar),
-
-                                TextEntry::make('metode_distribusi')
-                                    ->label('Metode Distribusi e-ICV')
-                                    ->getStateUsing(function () {
-                                        return 'Distribusi e-ICV melalui aplikasi Sinkarkes';
-                                    })
-                                    ->visible(fn($record) => $record->icvBuktiBayar && $record->icvBuktiBayar->file_bukti_bayar),
-
-                                TextEntry::make('step6')
-                                    ->label('6. Verifikasi Bukti Bayar')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvBuktiBayar && $record->icvBuktiBayar->file_bukti_bayar) {
-                                            return '✅ Bukti Bayar Diverifikasi';
-                                        }
-
-                                        return '⏳ Menunggu Verifikasi';
-                                    }),
-
-                                TextEntry::make('step7')
-                                    ->label('7. Jadwal Distribusi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvJadwal && $record->icvJadwal->jadwal_pengambilan) {
-                                            return $record->icvJadwal->jadwal_pengambilan->translatedFormat('d F Y');
-                                        }
-
-                                        return '⏳ Belum Dijadwalkan';
-                                    }),
-
-                                TextEntry::make('step8')
-                                    ->label('8. Status Sinkarkes')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->icvSbbk && $record->icvSbbk->sinkarkes) {
-                                            return $record->icvSbbk->sinkarkes === 'Sudah' ?
-                                                '✅ Sinkarkes: Sudah' :
-                                                '⏳ Sinkarkes: Belum';
-                                        }
-
-                                        return '⏳ Belum Update Sinkarkes';
-                                    }),
-                            ])
-                            ->columns(1),
+                                ViewEntry::make('timeline_progress')
+                                    ->hiddenLabel()
+                                    ->view('filament.components.timeline-progress')
+                                    ->getStateUsing(fn ($record) => $this->getTimelineSteps($record)),
+                            ]),
                     ])
-                    ->modalWidth('5xl'),
+                    ->modalWidth('4xl'),
 
                 Action::make('lengkapi_berkas')
                     ->label('Lengkapi')
@@ -725,6 +567,146 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
             ->defaultSort('tanggal_pengajuan', 'desc')
             ->striped()
             ->paginated([25, 50, 100]);
+    }
+
+    private function getTimelineSteps($record): array
+    {
+        $steps = [];
+
+        // 1. Pengajuan Dokumen e-ICV
+        $steps[] = [
+            'title' => '1. Pengajuan Dokumen e-ICV',
+            'status' => 'done',
+            'statusLabel' => 'Diajukan',
+            'date' => $record->tanggal_pengajuan?->translatedFormat('d F Y'),
+        ];
+
+        // 2. Verifikasi Dokumen
+        $hasilVerif = $record->icvCekDokumen?->hasil_verif;
+        $verifStatus = match ($hasilVerif) {
+            '1' => 'done',
+            '2' => 'warning',
+            '3' => 'danger',
+            default => 'pending',
+        };
+        $verifLabel = match ($hasilVerif) {
+            '1' => 'Berkas Lengkap',
+            '2' => 'Berkas Tidak Lengkap',
+            '3' => 'Ditolak',
+            default => 'Menunggu Verifikasi',
+        };
+        $steps[] = [
+            'title' => '2. Verifikasi Dokumen',
+            'status' => $verifStatus,
+            'statusLabel' => $verifLabel,
+            'date' => $record->icvCekDokumen?->date_updated?->translatedFormat('d F Y'),
+            'noteLabel' => 'Catatan Verifikasi',
+            'note' => ($hasilVerif && $record->icvCekDokumen?->catatan) ? $record->icvCekDokumen->catatan : null,
+        ];
+
+        // 3. Alokasi e-ICV
+        $alokasiDisetujui = $record->icvAlokasi?->icv_disetujui ?? 0;
+        $alokasiDetails = [];
+        if ($record->icvCekDokumen && $record->icvCekDokumen->stok_vaksin !== null) {
+            $alokasiDetails[] = [
+                'label' => 'Stok Vaksin yang Tersedia',
+                'value' => number_format($record->icvCekDokumen->stok_vaksin) . ' unit',
+            ];
+        }
+        if ($record->icvCekDokumen && $record->icvCekDokumen->stok_icv !== null) {
+            $alokasiDetails[] = [
+                'label' => 'Jumlah e-ICV yang Tersedia',
+                'value' => number_format($record->icvCekDokumen->stok_icv) . ' unit',
+            ];
+        }
+        $alokasiDetails[] = [
+            'label' => 'Jumlah Diminta',
+            'value' => number_format($record->jumlah_icv ?? 0) . ' unit',
+        ];
+        if ($alokasiDisetujui > 0) {
+            $alokasiDetails[] = [
+                'label' => 'Yang Disetujui',
+                'value' => number_format($alokasiDisetujui) . ' unit',
+            ];
+        }
+        $steps[] = [
+            'title' => '3. Alokasi e-ICV',
+            'status' => $alokasiDisetujui > 0 ? 'done' : 'pending',
+            'statusLabel' => $alokasiDisetujui > 0 ? 'Dialokasikan: ' . number_format($alokasiDisetujui) . ' unit' : 'Belum Dialokasikan',
+            'date' => $alokasiDisetujui > 0 ? $record->icvAlokasi?->date_updated?->translatedFormat('d F Y') : null,
+            'details' => $alokasiDetails,
+            'noteLabel' => 'Alasan',
+            'note' => $record->icvAlokasi?->alasan,
+        ];
+
+        // 4. Kode Billing
+        $kodeBilling = $record->icvBilling?->kode_billing;
+        $billingDetails = [];
+        if ($kodeBilling && $record->icvBilling?->nominal) {
+            $billingDetails[] = [
+                'label' => 'Nominal Pembayaran',
+                'value' => 'Rp ' . number_format($record->icvBilling->nominal, 0, ',', '.'),
+                'full' => true,
+            ];
+        }
+        $steps[] = [
+            'title' => '4. Kode Billing',
+            'status' => $kodeBilling ? 'done' : 'pending',
+            'statusLabel' => $kodeBilling ? 'Diterbitkan: ' . $kodeBilling : 'Belum Diterbitkan',
+            'details' => $billingDetails,
+        ];
+
+        // 5. Upload Bukti Bayar
+        $buktiBayarFile = $record->icvBuktiBayar?->file_bukti_bayar;
+        $buktiBayarStep = [
+            'title' => '5. Upload Bukti Bayar',
+            'status' => $buktiBayarFile ? 'done' : 'pending',
+            'statusLabel' => $buktiBayarFile ? 'Bukti Bayar Diupload' : 'Belum Upload Bukti Bayar',
+        ];
+        if ($buktiBayarFile) {
+            $buktiBayarStep['details'] = [
+                [
+                    'label' => 'Metode Distribusi e-ICV',
+                    'value' => 'Distribusi e-ICV melalui aplikasi Sinkarkes',
+                    'full' => true,
+                ],
+            ];
+            $buktiBayarStep['file'] = [
+                'label' => basename($buktiBayarFile),
+                'url' => asset('storage/' . $buktiBayarFile),
+            ];
+        }
+        $steps[] = $buktiBayarStep;
+
+        // 6. Verifikasi Bukti Bayar
+        $steps[] = [
+            'title' => '6. Verifikasi Bukti Bayar',
+            'status' => $buktiBayarFile ? 'done' : 'pending',
+            'statusLabel' => $buktiBayarFile ? 'Bukti Bayar Diverifikasi' : 'Menunggu Verifikasi',
+        ];
+
+        // 7. Jadwal Distribusi
+        $jadwal = $record->icvJadwal?->jadwal_pengambilan;
+        $steps[] = [
+            'title' => '7. Jadwal Distribusi',
+            'status' => $jadwal ? 'done' : 'pending',
+            'statusLabel' => $jadwal ? 'Dijadwalkan' : 'Belum Dijadwalkan',
+            'date' => $jadwal?->translatedFormat('d F Y'),
+        ];
+
+        // 8. Status Sinkarkes
+        $sinkarkes = $record->icvSbbk?->sinkarkes;
+        $steps[] = [
+            'title' => '8. Status Sinkarkes',
+            'status' => $sinkarkes === 'Sudah' ? 'done' : 'pending',
+            'statusLabel' => match ($sinkarkes) {
+                'Sudah' => 'Sinkarkes: Sudah',
+                'Belum' => 'Sinkarkes: Belum',
+                default => 'Belum Update Sinkarkes',
+            },
+        ];
+
+        return $steps;
     }
 
     private function getRiwayatPerbaikanSchema(array $riwayat): array

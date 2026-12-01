@@ -7,6 +7,7 @@ use App\FileLabels;
 use App\Models\Izin;
 use Filament\Infolists\Components\Section as InfoSection;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Concerns\InteractsWithInfolists;
 use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Resources\Pages\Page;
@@ -273,206 +274,13 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
                     ->infolist([
                         InfoSection::make('Timeline Progress Izin')
                             ->schema([
-                                TextEntry::make('step1')
-                                    ->label('1. Pengajuan Dokumen')
-                                    ->getStateUsing(fn ($record) => '✅ '.$record->tanggal_pengajuan->translatedFormat('d F Y')),
-
-                                TextEntry::make('step2')
-                                    ->label('2. Verifikasi Dokumen')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinDokumen && $record->izinDokumen->hasil > 0) {
-                                            $status = match ($record->izinDokumen->hasil) {
-                                                1 => '✅ Berkas Lengkap',
-                                                2 => '❌ Berkas Tidak Lengkap',
-                                                3 => '❌ Ditolak',
-                                                default => '⏳ Menunggu Verifikasi'
-                                            };
-                                            $dateText = $record->izinDokumen->date_updated ?
-                                                ' - '.$record->izinDokumen->date_updated->translatedFormat('d F Y') : '';
-
-                                            return $status.$dateText;
-                                        }
-
-                                        return '⏳ Menunggu Verifikasi';
-                                    }),
-
-                                TextEntry::make('catatan_verifikasi')
-                                    ->label('Catatan Verifikasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinDokumen && $record->izinDokumen->catatan) {
-                                            return $record->izinDokumen->catatan;
-                                        }
-
-                                        return 'Tidak ada catatan';
-                                    })
-                                    ->visible(fn ($record) => $record->izinDokumen && $record->izinDokumen->hasil > 0 && $record->izinDokumen->catatan),
-
-                                TextEntry::make('step3')
-                                    ->label('3. Penjadwalan Visitasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinDokumenPks && $record->izinDokumenPks->tanggal_visitasi) {
-                                            return '✅ Dijadwalkan - '.$record->izinDokumenPks->tanggal_visitasi->translatedFormat('d F Y');
-                                        }
-
-                                        return '⏳ Belum Dijadwalkan';
-                                    }),
-
-                                TextEntry::make('step4')
-                                    ->label('4. Hasil Visitasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinVisitasi && $record->izinVisitasi->status) {
-                                            $status = match ($record->izinVisitasi->status) {
-                                                'Memenuhi syarat' => '✅ Memenuhi Syarat',
-                                                'Tidak memenuhi syarat sementara' => '⚠️ Perlu Perbaikan',
-                                                'Tidak memenuhi syarat' => '❌ Tidak Memenuhi Syarat',
-                                                default => '⏳ Belum Dinilai'
-                                            };
-                                            $dateText = $record->izinVisitasi->date_updated ?
-                                                ' - '.$record->izinVisitasi->date_updated->translatedFormat('d F Y') : '';
-
-                                            return $status.$dateText;
-                                        }
-
-                                        return '⏳ Belum Dinilai';
-                                    }),
-
-                                TextEntry::make('catatan_visitasi')
-                                    ->label('Catatan Visitasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinVisitasi && $record->izinVisitasi->catatan) {
-                                            return $record->izinVisitasi->catatan;
-                                        }
-
-                                        return 'Tidak ada catatan';
-                                    })
-                                    ->visible(fn ($record) => $record->izinVisitasi && $record->izinVisitasi->catatan),
-
-                                TextEntry::make('bukti_perbaikan_visitasi')
-                                    ->label('Bukti Perbaikan Visitasi')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinVisitasi && $record->izinVisitasi->bukti_perbaikan) {
-                                            return basename($record->izinVisitasi->bukti_perbaikan);
-                                        }
-
-                                        return 'Belum upload bukti';
-                                    })
-                                    ->url(function ($record) {
-                                        if ($record->izinVisitasi && $record->izinVisitasi->bukti_perbaikan) {
-                                            return asset('storage/'.$record->izinVisitasi->bukti_perbaikan);
-                                        }
-
-                                        return null;
-                                    })
-                                    ->badge()
-                                    ->openUrlInNewTab()
-                                    ->color(function ($record) {
-                                        return ($record->izinVisitasi && $record->izinVisitasi->bukti_perbaikan) ? 'success' : 'gray';
-                                    })
-                                    ->visible(fn ($record) => $record->izinVisitasi && $record->izinVisitasi->status === 'Tidak memenuhi syarat sementara'),
-
-                                TextEntry::make('riwayat_visitasi_display')
-                                    ->label('Riwayat Evaluasi Visitasi Sebelumnya')
-                                    ->getStateUsing(function ($record) {
-                                        $riwayat = $record->izinVisitasi?->riwayat_visitasi ?? [];
-                                        if (empty($riwayat)) {
-                                            return null;
-                                        }
-
-                                        $items = [];
-                                        foreach (array_reverse($riwayat) as $idx => $item) {
-                                            $no = count($riwayat) - $idx;
-                                            $tgl = ! empty($item['tanggal']) ? \Carbon\Carbon::parse($item['tanggal'])->translatedFormat('d F Y H:i') : '-';
-                                            $status = $item['status'] ?? '-';
-                                            $catatan = $item['catatan'] ?? 'Tidak ada catatan';
-                                            $fileInfo = ! empty($item['bukti_perbaikan']) ? '<span class="text-xs text-gray-500"> • Bukti: '.e(basename($item['bukti_perbaikan'])).'</span>' : '';
-
-                                            $items[] = '<div class="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-y-1">'.
-                                                '<div class="flex items-center justify-between text-xs font-semibold text-gray-800 dark:text-gray-200">'.
-                                                    '<span>Evaluasi #'.$no.' ('.$status.')</span>'.
-                                                    '<span class="text-gray-400 font-normal">'.$tgl.'</span>'.
-                                                '</div>'.
-                                                '<div class="text-xs text-gray-600 dark:text-gray-300">Catatan: '.e($catatan).$fileInfo.'</div>'.
-                                            '</div>';
-                                        }
-
-                                        return new HtmlString('<div class="space-y-2 mt-1">'.implode('', $items).'</div>');
-                                    })
-                                    ->html()
-                                    ->columnSpanFull()
-                                    ->visible(fn ($record) => ! empty($record->izinVisitasi?->riwayat_visitasi)),
-
-                                TextEntry::make('step5')
-                                    ->label('5. Persetujuan')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinPersetujuan && $record->izinPersetujuan->status == 1) {
-                                            $dateText = $record->izinPersetujuan->date_updated ?
-                                                ' - '.$record->izinPersetujuan->date_updated->translatedFormat('d F Y') : '';
-
-                                            return '✅ Disetujui'.$dateText;
-                                        }
-
-                                        return '⏳ Belum Disetujui';
-                                    }),
-
-                                TextEntry::make('surat_persetujuan')
-                                    ->label('Surat Persetujuan')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinPersetujuan && $record->izinPersetujuan->file_persetujuan) {
-                                            return substr($record->izinPersetujuan->file_persetujuan, strrpos($record->izinPersetujuan->file_persetujuan, '/') + 1);
-                                        }
-
-                                        return 'File belum tersedia';
-                                    })
-                                    ->url(function ($record) {
-                                        if ($record->izinPersetujuan && $record->izinPersetujuan->file_persetujuan) {
-                                            return asset('storage/'.$record->izinPersetujuan->file_persetujuan);
-                                        }
-
-                                        return null;
-                                    })
-                                    ->badge()
-                                    ->openUrlInNewTab()
-                                    ->color(function ($record) {
-                                        return ($record->izinPersetujuan && $record->izinPersetujuan->file_persetujuan) ? 'success' : 'gray';
-                                    })
-                                    ->visible(fn ($record) => $record->izinPersetujuan && $record->izinPersetujuan->status == 1),
-
-                                TextEntry::make('step6')
-                                    ->label('6. Perjanjian Kerjasama')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinDokumenPks && $record->izinDokumenPks->dokumen_pks_bkk) {
-                                            return '✅ PKS Selesai';
-                                        }
-
-                                        return '⏳ Belum Upload PKS';
-                                    }),
-
-                                TextEntry::make('dokumen_pks')
-                                    ->label('Dokumen PKS')
-                                    ->getStateUsing(function ($record) {
-                                        if ($record->izinDokumenPks && $record->izinDokumenPks->dokumen_pks_bkk) {
-                                            return substr($record->izinDokumenPks->dokumen_pks_bkk, strrpos($record->izinDokumenPks->dokumen_pks_bkk, '/') + 1);
-                                        }
-
-                                        return 'File belum tersedia';
-                                    })
-                                    ->url(function ($record) {
-                                        if ($record->izinDokumenPks && $record->izinDokumenPks->dokumen_pks_bkk) {
-                                            return asset('storage/'.$record->izinDokumenPks->dokumen_pks_bkk);
-                                        }
-
-                                        return null;
-                                    })
-                                    ->badge()
-                                    ->openUrlInNewTab()
-                                    ->color(function ($record) {
-                                        return ($record->izinDokumenPks && $record->izinDokumenPks->dokumen_pks_bkk) ? 'success' : 'gray';
-                                    })
-                                    ->visible(fn ($record) => $record->izinDokumenPks && $record->izinDokumenPks->dokumen_pks_bkk),
-                            ])
-                            ->columns(1),
+                                ViewEntry::make('timeline_progress')
+                                    ->hiddenLabel()
+                                    ->view('filament.components.timeline-progress')
+                                    ->getStateUsing(fn ($record) => $this->getTimelineSteps($record)),
+                            ]),
                     ])
-                    ->modalWidth('5xl'),
+                    ->modalWidth('4xl'),
 
                 Action::make('lengkapi_berkas')
                     ->label('Lengkapi Berkas')
@@ -968,6 +776,134 @@ class DaftarPengajuan extends Page implements HasInfolists, HasTable
             ->emptyStateDescription('Anda belum memiliki pengajuan izin. Mulai dengan membuat pengajuan izin baru.')
             ->emptyStateHeading('Belum Ada Pengajuan')
             ->defaultSort('tanggal_pengajuan', 'desc');
+    }
+
+    private function getTimelineSteps($record): array
+    {
+        $steps = [];
+
+        // 1. Pengajuan Dokumen
+        $steps[] = [
+            'title' => '1. Pengajuan Dokumen',
+            'status' => 'done',
+            'statusLabel' => 'Diajukan',
+            'date' => $record->tanggal_pengajuan?->translatedFormat('d F Y'),
+        ];
+
+        // 2. Verifikasi Dokumen
+        $hasil = $record->izinDokumen?->hasil ?? 0;
+        $verifStatus = match ($hasil) {
+            1 => 'done',
+            2 => 'warning',
+            3 => 'danger',
+            default => 'pending',
+        };
+        $verifLabel = match ($hasil) {
+            1 => 'Berkas Lengkap',
+            2 => 'Berkas Tidak Lengkap',
+            3 => 'Ditolak',
+            default => 'Menunggu Verifikasi',
+        };
+        $steps[] = [
+            'title' => '2. Verifikasi Dokumen',
+            'status' => $verifStatus,
+            'statusLabel' => $verifLabel,
+            'date' => $hasil > 0 ? $record->izinDokumen?->date_updated?->translatedFormat('d F Y') : null,
+            'noteLabel' => 'Catatan Verifikasi',
+            'note' => ($hasil > 0 && $record->izinDokumen?->catatan) ? $record->izinDokumen->catatan : null,
+        ];
+
+        // 3. Penjadwalan Visitasi
+        $tglVisitasi = $record->izinDokumenPks?->tanggal_visitasi;
+        $steps[] = [
+            'title' => '3. Penjadwalan Visitasi',
+            'status' => $tglVisitasi ? 'done' : 'pending',
+            'statusLabel' => $tglVisitasi ? 'Dijadwalkan' : 'Belum Dijadwalkan',
+            'date' => $tglVisitasi?->translatedFormat('d F Y'),
+        ];
+
+        // 4. Hasil Visitasi
+        $visitasiStatusRaw = $record->izinVisitasi?->status;
+        $visitasiStatus = match ($visitasiStatusRaw) {
+            'Memenuhi syarat' => 'done',
+            'Tidak memenuhi syarat sementara' => 'warning',
+            'Tidak memenuhi syarat' => 'danger',
+            default => 'pending',
+        };
+        $visitasiLabel = match ($visitasiStatusRaw) {
+            'Memenuhi syarat' => 'Memenuhi Syarat',
+            'Tidak memenuhi syarat sementara' => $record->izinVisitasi?->bukti_perbaikan ? 'Perbaikan Diupload' : 'Perlu Perbaikan',
+            'Tidak memenuhi syarat' => 'Tidak Memenuhi Syarat',
+            default => 'Belum Dinilai',
+        };
+        $visitasiStep = [
+            'title' => '4. Hasil Visitasi',
+            'status' => $visitasiStatus,
+            'statusLabel' => $visitasiLabel,
+            'date' => $visitasiStatusRaw ? $record->izinVisitasi?->date_updated?->translatedFormat('d F Y') : null,
+            'noteLabel' => 'Catatan Visitasi',
+            'note' => $record->izinVisitasi?->catatan ?: null,
+        ];
+        if ($record->izinVisitasi?->bukti_perbaikan) {
+            $visitasiStep['file'] = [
+                'label' => 'Bukti Perbaikan: '.basename($record->izinVisitasi->bukti_perbaikan),
+                'url' => asset('storage/'.$record->izinVisitasi->bukti_perbaikan),
+            ];
+        }
+        $riwayatVisitasi = $record->izinVisitasi?->riwayat_visitasi ?? [];
+        if (! empty($riwayatVisitasi)) {
+            $items = [];
+            foreach (array_reverse($riwayatVisitasi) as $idx => $item) {
+                $no = count($riwayatVisitasi) - $idx;
+                $tgl = ! empty($item['tanggal']) ? \Carbon\Carbon::parse($item['tanggal'])->translatedFormat('d F Y H:i') : '-';
+                $st = $item['status'] ?? '-';
+                $cat = $item['catatan'] ?? 'Tidak ada catatan';
+                $fileInfo = ! empty($item['bukti_perbaikan']) ? '<span class="text-gray-500"> • Bukti: '.e(basename($item['bukti_perbaikan'])).'</span>' : '';
+
+                $items[] = '<div class="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-y-1">'.
+                    '<div class="flex items-center justify-between text-xs font-semibold text-gray-800 dark:text-gray-200">'.
+                        '<span>Evaluasi #'.e($no).' ('.e($st).')</span>'.
+                        '<span class="text-gray-400 font-normal">'.e($tgl).'</span>'.
+                    '</div>'.
+                    '<div class="text-xs text-gray-600 dark:text-gray-300">Catatan: '.e($cat).$fileInfo.'</div>'.
+                '</div>';
+            }
+            $visitasiStep['extraHtml'] = '<div class="space-y-1.5"><div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Riwayat Evaluasi Visitasi Sebelumnya</div>'.implode('', $items).'</div>';
+        }
+        $steps[] = $visitasiStep;
+
+        // 5. Persetujuan
+        $isApproved = $record->izinPersetujuan && $record->izinPersetujuan->status == 1;
+        $persetujuanStep = [
+            'title' => '5. Persetujuan',
+            'status' => $isApproved ? 'done' : 'pending',
+            'statusLabel' => $isApproved ? 'Disetujui' : 'Belum Disetujui',
+            'date' => $isApproved ? $record->izinPersetujuan?->date_updated?->translatedFormat('d F Y') : null,
+        ];
+        if ($isApproved && $record->izinPersetujuan?->file_persetujuan) {
+            $persetujuanStep['file'] = [
+                'label' => 'Surat Persetujuan: '.basename($record->izinPersetujuan->file_persetujuan),
+                'url' => asset('storage/'.$record->izinPersetujuan->file_persetujuan),
+            ];
+        }
+        $steps[] = $persetujuanStep;
+
+        // 6. Perjanjian Kerjasama
+        $pksFile = $record->izinDokumenPks?->dokumen_pks_bkk;
+        $pksStep = [
+            'title' => '6. Perjanjian Kerjasama',
+            'status' => $pksFile ? 'done' : 'pending',
+            'statusLabel' => $pksFile ? 'PKS Selesai' : 'Belum Upload PKS',
+        ];
+        if ($pksFile) {
+            $pksStep['file'] = [
+                'label' => 'Dokumen PKS: '.basename($pksFile),
+                'url' => asset('storage/'.$pksFile),
+            ];
+        }
+        $steps[] = $pksStep;
+
+        return $steps;
     }
 
     private function getRiwayatPerbaikanSchema(array $riwayat): array
